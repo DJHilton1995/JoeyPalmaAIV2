@@ -294,8 +294,12 @@ What are we getting into today?`,
       setUser(currentUser);
       if (currentUser) {
         setIsOpeningMenuOpen(false);
-        const mems = await fetchCognitiveMemories();
-        setCognitiveMemories(mems);
+        try {
+          const mems = await fetchCognitiveMemories();
+          setCognitiveMemories(mems);
+        } catch (err) {
+          console.warn('Cognitive memory load deferred:', err);
+        }
       }
       await loadConversations();
     });

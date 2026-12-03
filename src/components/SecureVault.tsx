@@ -17,7 +17,20 @@ import {
   Eye,
   Check
 } from 'lucide-react';
-import { auth, db, collection, getDocs, doc, setDoc, deleteDoc, query } from '../firebase';
+import {
+  auth,
+  db,
+  FIREBASE_SCHEMA_VERSION,
+  OperationType,
+  handleFirestoreError,
+  collection,
+  getDocs,
+  doc,
+  setDoc,
+  deleteDoc,
+  query,
+  where
+} from '../firebase';
 import {
   encryptWithAesGcm,
   decryptWithAesGcm,
@@ -62,9 +75,9 @@ export default function SecureVault({ onNotify }: SecureVaultProps) {
     let rawItems: VaultItem[] = [...ramVaultItems];
 
     if (auth.currentUser) {
+      const path = `users/${auth.currentUser.uid}/vault_items`;
       try {
-        const path = `users/${auth.currentUser.uid}/vault_items`;
-        const snap = await getDocs(query(collection(db, path)));
+        const snap = await getDocs(query(collection(db, path), where('userId', '==', auth.currentUser.uid)));
         snap.docs.forEach((d) => {
           if (d.id !== 'sentinel') {
             const data = d.data() as VaultItem;
@@ -74,7 +87,11 @@ export default function SecureVault({ onNotify }: SecureVaultProps) {
           }
         });
       } catch (err) {
-        console.warn('Firestore vault fetch warning:', err);
+        try {
+          handleFirestoreError(err, OperationType.LIST, path);
+        } catch {
+          // Keep RAM vault items if Firestore denies access
+        }
       }
     }
 
@@ -131,17 +148,21 @@ export default function SecureVault({ onNotify }: SecureVaultProps) {
     try {
       let sentinel = ramVaultSentinel;
       if (auth.currentUser && !sentinel) {
+        const path = `users/${auth.currentUser.uid}/vault_items`;
         try {
-          const path = `users/${auth.currentUser.uid}/vault_items`;
-          const snap = await getDocs(query(collection(db, path)));
+          const snap = await getDocs(query(collection(db, path), where('userId', '==', auth.currentUser.uid)));
           const match = snap.docs.find((d) => d.id === 'sentinel');
           if (match) {
             const d = match.data();
             sentinel = { encryptedPayload: d.encryptedPayload, iv: d.iv, salt: d.salt };
             ramVaultSentinel = sentinel;
           }
-        } catch {
-          // Fallback to RAM
+        } catch (err) {
+          try {
+            handleFirestoreError(err, OperationType.LIST, path);
+          } catch {
+            // Fallback to RAM
+          }
         }
       }
 
@@ -154,17 +175,25 @@ export default function SecureVault({ onNotify }: SecureVaultProps) {
         ramVaultSentinel = newSentinel;
 
         if (auth.currentUser) {
+          const path = `users/${auth.currentUser.uid}/vault_items`;
           try {
-            const path = `users/${auth.currentUser.uid}/vault_items`;
             await setDoc(doc(db, path, 'sentinel'), {
               id: 'sentinel',
+              userId: auth.currentUser.uid,
+              type: 'note',
               title: 'AES-256-GCM Vault Sentinel',
               encryptedPayload: ciphertextHex,
               iv: ivHex,
               salt: saltHex,
-              date: new Date().toISOString()
+              size: '1 KB',
+              date: new Date().toISOString(),
+              schemaVersion: FIREBASE_SCHEMA_VERSION
             });
-          } catch {}
+          } catch (err) {
+            try {
+              handleFirestoreError(err, OperationType.WRITE, `${path}/sentinel`);
+            } catch {}
+          }
         }
 
         setVaultStatus('unlocked');
@@ -228,10 +257,18 @@ export default function SecureVault({ onNotify }: SecureVaultProps) {
       ramVaultItems = [newItem, ...ramVaultItems];
 
       if (auth.currentUser) {
+        const path = `users/${auth.currentUser.uid}/vault_items`;
         try {
-          const path = `users/${auth.currentUser.uid}/vault_items`;
-          await setDoc(doc(db, path, newItem.id), newItem);
-        } catch {}
+          await setDoc(doc(db, path, newItem.id), {
+            ...newItem,
+            userId: auth.currentUser.uid,
+            schemaVersion: FIREBASE_SCHEMA_VERSION
+          });
+        } catch (err) {
+          try {
+            handleFirestoreError(err, OperationType.WRITE, `${path}/${newItem.id}`);
+          } catch {}
+        }
       }
 
       setNewNoteTitle('');
@@ -304,10 +341,18 @@ export default function SecureVault({ onNotify }: SecureVaultProps) {
       ramVaultItems = [newItem, ...ramVaultItems];
 
       if (auth.currentUser) {
+        const path = `users/${auth.currentUser.uid}/vault_items`;
         try {
-          const path = `users/${auth.currentUser.uid}/vault_items`;
-          await setDoc(doc(db, path, newItem.id), newItem);
-        } catch {}
+          await setDoc(doc(db, path, newItem.id), {
+            ...newItem,
+            userId: auth.currentUser.uid,
+            schemaVersion: FIREBASE_SCHEMA_VERSION
+          });
+        } catch (err) {
+          try {
+            handleFirestoreError(err, OperationType.WRITE, `${path}/${newItem.id}`);
+          } catch {}
+        }
       }
 
       setNewMediaTitle('');
@@ -325,10 +370,14 @@ export default function SecureVault({ onNotify }: SecureVaultProps) {
   const handleDeleteItem = async (id: string) => {
     ramVaultItems = ramVaultItems.filter((item) => item.id !== id);
     if (auth.currentUser) {
+      const path = `users/${auth.currentUser.uid}/vault_items`;
       try {
-        const path = `users/${auth.currentUser.uid}/vault_items`;
         await deleteDoc(doc(db, path, id));
-      } catch {}
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.DELETE, `${path}/${id}`);
+        } catch {}
+      }
     }
     await loadAndDecryptItems(password);
   };

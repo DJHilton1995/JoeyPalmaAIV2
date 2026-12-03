@@ -35,8 +35,7 @@ const STYLE_LABELS: Record<ArtisticStylePreset, string> = {
   comic_physique: 'Comic / Graphic-Novel Physique',
   photoreal_athletic: 'Editorial Photorealistic',
   cyber_neon: 'Retro-Cyber Neon',
-  classical_anatomy: 'AAA Classical Anatomy',
-  anatomical_sketch: 'AAA Male Penis & Anatomy Sketch'
+  classical_anatomy: 'Fine-Art Anatomy Study'
 };
 
 export default function ArtGallery({
@@ -165,8 +164,7 @@ export default function ArtGallery({
             <option value="comic_physique">Style: Comic / Graphic-Novel Physique</option>
             <option value="photoreal_athletic">Style: Editorial Photorealistic</option>
             <option value="cyber_neon">Style: Retro-Cyber Neon</option>
-            <option value="classical_anatomy">Style: AAA Classical Anatomy</option>
-            <option value="anatomical_sketch">Style: Male Penis &amp; Anatomy Sketch</option>
+            <option value="classical_anatomy">Style: Fine-Art Anatomy Study</option>
           </select>
           <button
             type="submit"
@@ -197,8 +195,7 @@ export default function ArtGallery({
                 { id: 'comic_physique', label: 'Comic Physique' },
                 { id: 'cyber_neon', label: 'Retro-Cyber Neon' },
                 { id: 'photoreal_athletic', label: 'Photorealistic' },
-                { id: 'classical_anatomy', label: 'Classical Anatomy' },
-                { id: 'anatomical_sketch', label: 'Penis & Anatomy Sketch' }
+                { id: 'classical_anatomy', label: 'Classical Anatomy' }
               ] as const
             ).map((tab) => (
               <button
@@ -439,8 +436,7 @@ export default function ArtGallery({
                       <option value="comic_physique">Comic / Graphic-Novel Physique</option>
                       <option value="photoreal_athletic">Editorial Photorealistic Physique</option>
                       <option value="cyber_neon">1980s Retro-Cyber Neon</option>
-                      <option value="classical_anatomy">AAA Fine-Art Anatomical Study</option>
-                      <option value="anatomical_sketch">AAA Male Penis &amp; Anatomy Sketch</option>
+                      <option value="classical_anatomy">Fine-Art Anatomical Study</option>
                     </select>
                   </div>
 

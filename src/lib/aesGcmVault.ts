@@ -6,6 +6,7 @@
 
 export interface VaultItem {
   id: string;
+  userId?: string;
   type: 'note' | 'media';
   title: string;
   date: string;
@@ -15,6 +16,7 @@ export interface VaultItem {
   salt: string; // hex (16 bytes for PBKDF2)
   size: string;
   mediaType?: 'image' | 'video';
+  schemaVersion?: number;
 }
 
 export interface DecryptedVaultNote {

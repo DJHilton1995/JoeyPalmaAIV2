@@ -3,6 +3,7 @@
   "appId": "1:1080736340016:web:d05dc6eff59e0e5dde75f5",
   "apiKey": "AIzaSyD6kMxwEWsokTPH_R7iNtFBCXwArUIgQLs",
   "authDomain": "joeypalmaai.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-joeyaichatbot-53d2e17a-1471-4dec-bfcf-8f59ac46b720",
   "storageBucket": "joeypalmaai.firebasestorage.app",
   "messagingSenderId": "1080736340016",
   "measurementId": "",

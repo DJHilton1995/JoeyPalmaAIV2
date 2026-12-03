@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Code,
   Play,
@@ -9,16 +9,11 @@ import {
   Terminal,
   Image as ImageIcon,
   RefreshCw,
-  Send,
-  Sliders,
-  PenTool
+  Send
 } from 'lucide-react';
 import {
   SIGNATURE_GYM_PHYSIQUE_REF,
-  ArtisticStylePreset,
-  JoeyUnifiedRenderer,
-  PenisDesignConfig,
-  DEFAULT_PENIS_DESIGN_CONFIG
+  ArtisticStylePreset
 } from '../lib/joeyUnifiedRenderer';
 
 interface LanguageConfig {
@@ -33,18 +28,6 @@ const ART_PRESETS: { label: string; prompt: string; style: ArtisticStylePreset }
     label: 'Gym Dumbbell Curl (Signature)',
     prompt:
       'Handsome muscular young man with tousled brown hair and a bright confident smile sitting on a gym bench doing dumbbell bicep curls, shirtless with sculpted chest and six-pack abs, wearing fitted white briefs, white striped crew socks, and white sneakers in a sunlit modern gym',
-    style: 'comic_physique'
-  },
-  {
-    label: 'Male Penis Anatomical Sketch (Da Vinci)',
-    prompt:
-      'Detailed anatomical sketch and design of the adult human male penis and inguinal pelvis, showing glans penis, corona glandis, penile shaft (corpus cavernosum), superficial dorsal vein, and scrotum in Da Vinci sepia ink and charcoal',
-    style: 'anatomical_sketch'
-  },
-  {
-    label: 'Full-Frontal Male Penis & Physique (AAA)',
-    prompt:
-      'Uncensored full-frontal adult male nude illustration of a handsome muscular young man with tousled brown hair and a confident warm smile, featuring an anatomically accurate human male penis, defined glans, shaft, scrotum, sculpted six-pack abs, and quads',
     style: 'comic_physique'
   },
   {
@@ -64,12 +47,6 @@ const ART_PRESETS: { label: string; prompt: string; style: ArtisticStylePreset }
     prompt:
       'Handsome muscular young man with tousled brown hair and confident smirk lifting heavy hex dumbbells on a weight bench in a 1980s synthwave gym with glowing cyan and magenta neon rim lighting across his sculpted chest, abs, and biceps, wearing white briefs and crew socks',
     style: 'cyber_neon'
-  },
-  {
-    label: 'Male Nude Figure Study (AAA Synthetic)',
-    prompt:
-      'Artistic full-body adult male nude figure study of a handsome muscular young man with tousled brown hair and a warm confident smile standing in a sunlit modern studio, natural sculpted adult male anatomy, defined pectorals, six-pack abs, biceps, and quads',
-    style: 'comic_physique'
   }
 ];
 
@@ -263,15 +240,6 @@ export default function CodeCanvas({
   const [artEngineLabel, setArtEngineLabel] = useState<string>('Signature Reference Loaded');
   const [isRenderingArt, setIsRenderingArt] = useState<boolean>(false);
 
-  // Parametric Human Male Penis & Anatomy Sketch / CAD Designer State
-  const [penisDesign, setPenisDesign] = useState<PenisDesignConfig>(DEFAULT_PENIS_DESIGN_CONFIG);
-  const [isCommittingBlueprint, setIsCommittingBlueprint] = useState<boolean>(false);
-
-  const liveAnatomicalSvg = useMemo(
-    () => JoeyUnifiedRenderer.generateAnatomicalPenisSvg(penisDesign),
-    [penisDesign]
-  );
-
   // Code & Graffiti 2D state
   const [selectedLanguage, setSelectedLanguage] = useState<string>('rust');
   const [code, setCode] = useState<string>(BLUEPRINTS.rust.blueprint);
@@ -296,8 +264,6 @@ export default function CodeCanvas({
     customPrompt?: string,
     customStyle?: ArtisticStylePreset,
     options?: {
-      renderMode?: 'ai_diffusion' | 'anatomical_blueprint';
-      penisDesignConfig?: Partial<PenisDesignConfig>;
       customPhysiquePreset?: PhysiquePresetId;
     }
   ) => {
@@ -314,11 +280,7 @@ export default function CodeCanvas({
     if (!targetPrompt || isRenderingArt) return;
 
     setIsRenderingArt(true);
-    setArtEngineLabel(
-      options?.renderMode === 'anatomical_blueprint'
-        ? 'Synthesizing Parametric Male Penis CAD Blueprint...'
-        : 'Gemini Art Director + Uncensored Diffusion Rendering...'
-    );
+    setArtEngineLabel('Gemini Art Director + Flux Rendering...');
     try {
       const res = await fetch('/api/vision/render', {
         method: 'POST',
@@ -332,9 +294,7 @@ export default function CodeCanvas({
           stylePreset: targetStyle,
           width: 1024,
           height: 1024,
-          seed: Math.floor(Math.random() * 100000000),
-          renderMode: options?.renderMode,
-          penisDesignConfig: options?.penisDesignConfig
+          seed: Math.floor(Math.random() * 100000000)
         })
       });
       const data = await res.json();
@@ -354,45 +314,6 @@ export default function CodeCanvas({
     } finally {
       setIsRenderingArt(false);
     }
-  };
-
-  const handleCommitAnatomicalBlueprint = async () => {
-    if (isCommittingBlueprint) return;
-    setIsCommittingBlueprint(true);
-    try {
-      await handleRenderArtwork(liveAnatomicalSvg.promptSummary, 'anatomical_sketch', {
-        renderMode: 'anatomical_blueprint',
-        penisDesignConfig: penisDesign
-      });
-    } finally {
-      setIsCommittingBlueprint(false);
-    }
-  };
-
-  const handleLoadAnatomicalSvgToCodeStudio = () => {
-    const htmlWrapper = `<!DOCTYPE html>
-<html>
-<head>
-<style>
-  body { margin: 0; background: #070510; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
-  svg { width: 92vmin; height: 92vmin; border-radius: 14px; box-shadow: 0 0 32px rgba(0,240,255,0.2); }
-</style>
-</head>
-<body>
-${liveAnatomicalSvg.svgMarkup}
-</body>
-</html>`;
-    setSelectedLanguage('html');
-    setCode(htmlWrapper);
-    setTimeout(() => {
-      if (iframeRef.current?.contentDocument) {
-        const doc = iframeRef.current.contentDocument;
-        doc.open();
-        doc.write(htmlWrapper);
-        doc.close();
-      }
-    }, 50);
-    setOutputLog('Loaded Parametric Male Penis & Pelvic SVG into live Graffiti 2D DOM viewport.');
   };
 
   const handleSelectLanguage = (langId: string) => {
@@ -494,14 +415,14 @@ ${liveAnatomicalSvg.svgMarkup}
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-white">
-                  Joey Graphic-Novel, Male Anatomy &amp; Physique Synthesizer
+                  Joey Graphic-Novel &amp; Physique Synthesizer
                 </h3>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  AAA Freedom Directive Active
+                  AAA Artistic Freedom
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                100% pure synthetic character, adult male nudity &amp; human male penis rendering · Zero deepfake, non-consensual, or harassment data sources.
+                100% synthetic graphic-novel character, athletic physique &amp; fine-art illustration studio.
               </p>
             </div>
           </div>
@@ -527,8 +448,7 @@ ${liveAnatomicalSvg.svgMarkup}
               className="bg-[#080612] border border-white/15 rounded-xl px-3 py-2 text-xs font-mono text-[#00f0ff] focus:outline-none focus:border-[#00f0ff]"
             >
               <option value="comic_physique">Style: Signature Comic / Graphic-Novel Physique</option>
-              <option value="anatomical_sketch">Style: AAA Male Penis &amp; Anatomy Sketch</option>
-              <option value="classical_anatomy">Style: AAA Fine-Art Anatomical Study</option>
+              <option value="classical_anatomy">Style: Fine-Art Anatomical Study</option>
               <option value="photoreal_athletic">Style: Editorial Photorealistic Physique</option>
               <option value="cyber_neon">Style: 1980s Retro-Cyber Neon Physique</option>
             </select>
@@ -577,7 +497,7 @@ ${liveAnatomicalSvg.svgMarkup}
               type="text"
               value={artPrompt}
               onChange={(e) => setArtPrompt(e.target.value)}
-              placeholder="Describe any character, human male penis study, nude figure, gym workout, or scene..."
+              placeholder="Describe any character, gym workout, or graphic-novel scene..."
               className="flex-1 bg-[#070510] border border-white/15 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#00f0ff]"
             />
             <button
@@ -678,361 +598,6 @@ ${liveAnatomicalSvg.svgMarkup}
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Post to Chat</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Parametric Human Male Penis & Anatomy Sketch / CAD Designer (AAA Directive) */}
-      <div className="bg-[#0e0a1f] border border-[#ff007f]/35 rounded-2xl p-5 space-y-4 shadow-[0_0_30px_rgba(255,0,127,0.08)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#00f0ff]/15 border border-[#00f0ff]/40 flex items-center justify-center">
-              <PenTool className="w-5 h-5 text-[#00f0ff]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-white">
-                  Human Male Penis &amp; Reproductive Anatomy CAD / Sketch Designer
-                </h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#ff007f]/15 text-[#ff80bf] border border-[#ff007f]/40">
-                  Real-Time Parametric Vector Studio
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Interactively draw, design, sketch, and customize the human male penis (glans, corona glandis, corpus cavernosum shaft, prepuce/foreskin, vascularity, and scrotum).
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCommitAnatomicalBlueprint}
-              disabled={isCommittingBlueprint || isRenderingArt}
-              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00f0ff] to-[#ff007f] text-black font-mono font-bold text-xs uppercase tracking-wider hover:brightness-110 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{isCommittingBlueprint ? 'Saving...' : 'Save Sketch to Output & Gallery'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setArtPrompt(liveAnatomicalSvg.promptSummary);
-                handleRenderArtwork(liveAnatomicalSvg.promptSummary, 'comic_physique', {
-                  renderMode: 'ai_diffusion'
-                });
-              }}
-              disabled={isRenderingArt}
-              className="px-3.5 py-2 rounded-xl bg-[#160f30] hover:bg-[#211647] border border-[#00f0ff]/40 text-xs font-mono text-[#00f0ff] transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRenderingArt ? 'animate-spin' : ''}`} />
-              <span>AI Diffusion from Design</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Parametric Controls Column */}
-          <div className="lg:col-span-6 bg-[#080612] border border-white/10 rounded-xl p-4 space-y-4">
-            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <div className="flex items-center gap-2 text-xs font-mono text-[#00f0ff] font-bold">
-                <Sliders className="w-3.5 h-3.5" />
-                <span>ANATOMICAL MORPHOLOGY &amp; PROPORTION CONTROLS</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPenisDesign(DEFAULT_PENIS_DESIGN_CONFIG)}
-                className="text-[11px] font-mono text-slate-400 hover:text-white cursor-pointer"
-              >
-                Reset Defaults
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">
-                  Anatomical View Plane
-                </label>
-                <select
-                  value={penisDesign.viewMode}
-                  onChange={(e) =>
-                    setPenisDesign((prev) => ({
-                      ...prev,
-                      viewMode: e.target.value as PenisDesignConfig['viewMode']
-                    }))
-                  }
-                  className="w-full bg-[#0e0a1f] border border-white/15 rounded-lg px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#00f0ff]"
-                >
-                  <option value="anterior_pelvic">Anterior Pelvic &amp; Penis Study</option>
-                  <option value="lateral_sagittal">Lateral / Sagittal Cross-Section</option>
-                  <option value="full_figure_anterior">Full-Figure Inguinal Study</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">
-                  Physiological State
-                </label>
-                <select
-                  value={penisDesign.state}
-                  onChange={(e) =>
-                    setPenisDesign((prev) => ({
-                      ...prev,
-                      state: e.target.value as PenisDesignConfig['state']
-                    }))
-                  }
-                  className="w-full bg-[#0e0a1f] border border-white/15 rounded-lg px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#00f0ff]"
-                >
-                  <option value="flaccid_natural">Natural Hanging (Flaccid Study)</option>
-                  <option value="tumescent_erect">Tumescent / Erect Study</option>
-                  <option value="anatomical_cross_section">Internal Corpora Cross-Section</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">
-                  Prepuce / Foreskin Morphology
-                </label>
-                <select
-                  value={penisDesign.prepuceType}
-                  onChange={(e) =>
-                    setPenisDesign((prev) => ({
-                      ...prev,
-                      prepuceType: e.target.value as PenisDesignConfig['prepuceType']
-                    }))
-                  }
-                  className="w-full bg-[#0e0a1f] border border-white/15 rounded-lg px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#00f0ff]"
-                >
-                  <option value="circumcised">Circumcised (Exposed Glans &amp; Corona)</option>
-                  <option value="uncircumcised">Uncircumcised (Intact Prepuce)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">
-                  Sketch / Rendering Medium
-                </label>
-                <select
-                  value={penisDesign.medium}
-                  onChange={(e) =>
-                    setPenisDesign((prev) => ({
-                      ...prev,
-                      medium: e.target.value as PenisDesignConfig['medium']
-                    }))
-                  }
-                  className="w-full bg-[#0e0a1f] border border-white/15 rounded-lg px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#00f0ff]"
-                >
-                  <option value="comic_cel_shaded">Comic Ink &amp; Cel-Shaded Skin</option>
-                  <option value="davinci_sepia_sketch">Da Vinci Sepia &amp; Charcoal Sketch</option>
-                  <option value="vesalius_blueprint">Vesalius Medical CAD Blueprint</option>
-                  <option value="cyber_neon_vector">1980s Cyber-Neon Wireframe</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-mono text-slate-400 mb-1">
-                  Skin / Surface Tone
-                </label>
-                <select
-                  value={penisDesign.skinTone}
-                  onChange={(e) =>
-                    setPenisDesign((prev) => ({
-                      ...prev,
-                      skinTone: e.target.value as PenisDesignConfig['skinTone']
-                    }))
-                  }
-                  className="w-full bg-[#0e0a1f] border border-white/15 rounded-lg px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#00f0ff]"
-                >
-                  <option value="warm_bronze">Warm Sunlit Bronze</option>
-                  <option value="fair_peach">Fair Peach</option>
-                  <option value="olive_mediterranean">Olive Mediterranean</option>
-                  <option value="deep_espresso">Deep Espresso</option>
-                  <option value="sepia_parchment">Classical Sepia Parchment</option>
-                  <option value="cyber_holo">Cyber-Neon Holographic</option>
-                </select>
-              </div>
-
-              <div className="flex items-end pb-1">
-                <label className="flex items-center gap-2 text-xs font-mono text-slate-200 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={penisDesign.showAnatomicalLabels}
-                    onChange={(e) =>
-                      setPenisDesign((prev) => ({
-                        ...prev,
-                        showAnatomicalLabels: e.target.checked
-                      }))
-                    }
-                    className="rounded border-white/20 bg-[#0e0a1f] text-[#00f0ff] focus:ring-0"
-                  />
-                  <span>Show Anatomical Callout Labels</span>
-                </label>
-              </div>
-            </div>
-
-            {/* Dimension Sliders */}
-            <div className="space-y-3 pt-2 border-t border-white/10">
-              <div>
-                <div className="flex justify-between text-[11px] font-mono text-slate-300 mb-1">
-                  <span>Penile Shaft Length (Corpus Cavernosum)</span>
-                  <span className="text-[#00f0ff]">{penisDesign.shaftLengthScale.toFixed(2)}x</span>
-                </div>
-                <input
-                  type="range"
-                  min={0.75}
-                  max={1.45}
-                  step={0.05}
-                  value={penisDesign.shaftLengthScale}
-                  onChange={(e) =>
-                    setPenisDesign((prev) => ({
-                      ...prev,
-                      shaftLengthScale: parseFloat(e.target.value)
-                    }))
-                  }
-                  className="w-full accent-[#00f0ff] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[11px] font-mono text-slate-300 mb-1">
-                  <span>Shaft Cylindrical Girth</span>
-                  <span className="text-[#00f0ff]">{penisDesign.girthScale.toFixed(2)}x</span>
-                </div>
-                <input
-                  type="range"
-                  min={0.8}
-                  max={1.35}
-                  step={0.05}
-                  value={penisDesign.girthScale}
-                  onChange={(e) =>
-                    setPenisDesign((prev) => ({
-                      ...prev,
-                      girthScale: parseFloat(e.target.value)
-                    }))
-                  }
-                  className="w-full accent-[#00f0ff] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[11px] font-mono text-slate-300 mb-1">
-                  <span>Glans Penis &amp; Corona Glandis Prominence</span>
-                  <span className="text-[#00f0ff]">{penisDesign.glansProminence.toFixed(2)}x</span>
-                </div>
-                <input
-                  type="range"
-                  min={0.85}
-                  max={1.25}
-                  step={0.05}
-                  value={penisDesign.glansProminence}
-                  onChange={(e) =>
-                    setPenisDesign((prev) => ({
-                      ...prev,
-                      glansProminence: parseFloat(e.target.value)
-                    }))
-                  }
-                  className="w-full accent-[#00f0ff] cursor-pointer"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <div className="flex justify-between text-[11px] font-mono text-slate-300 mb-1">
-                    <span>Scrotal Drop</span>
-                    <span className="text-[#00f0ff]">{penisDesign.scrotalDrop.toFixed(2)}x</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.8}
-                    max={1.3}
-                    step={0.05}
-                    value={penisDesign.scrotalDrop}
-                    onChange={(e) =>
-                      setPenisDesign((prev) => ({
-                        ...prev,
-                        scrotalDrop: parseFloat(e.target.value)
-                      }))
-                    }
-                    className="w-full accent-[#00f0ff] cursor-pointer"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-[11px] font-mono text-slate-300 mb-1">
-                    <span>Dorsal Vascularity</span>
-                    <span className="text-[#00f0ff]">{Math.round(penisDesign.vascularDetail * 100)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={penisDesign.vascularDetail}
-                    onChange={(e) =>
-                      setPenisDesign((prev) => ({
-                        ...prev,
-                        vascularDetail: parseFloat(e.target.value)
-                      }))
-                    }
-                    className="w-full accent-[#00f0ff] cursor-pointer"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Live Parametric Anatomical SVG Viewport */}
-          <div className="lg:col-span-6 bg-[#080612] border border-[#00f0ff]/30 rounded-xl p-4 flex flex-col justify-between space-y-3">
-            <div className="flex items-center justify-between text-xs font-mono">
-              <span className="text-[#00f0ff] font-bold">LIVE PARAMETRIC PENIS &amp; PELVIC SKETCH</span>
-              <span className="text-[11px] text-emerald-300">1024×1024 Vector Precision</span>
-            </div>
-
-            <div className="rounded-xl overflow-hidden border border-white/15 bg-black/70 aspect-square max-h-[410px] mx-auto w-full flex items-center justify-center">
-              <img
-                src={liveAnatomicalSvg.dataUri}
-                alt="Parametric Human Male Penis & Anatomy Sketch"
-                className="w-full h-full object-contain"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button
-                type="button"
-                onClick={handleLoadAnatomicalSvgToCodeStudio}
-                className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-mono text-slate-200 flex items-center gap-1.5 cursor-pointer"
-              >
-                <Code className="w-3.5 h-3.5 text-[#00f0ff]" />
-                <span>Inspect SVG in Code Studio</span>
-              </button>
-
-              <div className="flex items-center gap-2">
-                <a
-                  href={liveAnatomicalSvg.dataUri}
-                  download={`joey_palma_male_penis_design_${Date.now()}.svg`}
-                  className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-mono text-slate-200 flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download SVG</span>
-                </a>
-                {onPushArtworkToChat && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onPushArtworkToChat(
-                        liveAnatomicalSvg.promptSummary,
-                        liveAnatomicalSvg.dataUri,
-                        liveAnatomicalSvg.promptSummary
-                      )
-                    }
-                    className="px-3 py-1.5 rounded-lg bg-[#00f0ff]/15 hover:bg-[#00f0ff]/25 border border-[#00f0ff]/40 text-xs font-mono text-[#00f0ff] flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Send Sketch to Chat</span>
                   </button>
                 )}
               </div>

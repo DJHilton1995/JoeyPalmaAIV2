@@ -1,16 +1,20 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global safety catch-all: block all by default
+    // Pillar 0: Global safety catch-all
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Exclusive Owner Authorization: only djhilt1995@gmail.com is permitted; all other accounts are blocked
+    // Verified exclusive owner authentication
     function isSignedIn() {
       return request.auth != null
         && request.auth.token.email == 'djhilt1995@gmail.com'
         && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     function incoming() {
@@ -22,61 +26,192 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidUserProfile(user) {
-      return user.userId == request.auth.uid
-        && user.xp is int
-        && user.level is int
-        && (user.growthStage is string && user.growthStage.size() <= 64)
-        && (user.dialogueStyle is string && user.dialogueStyle.size() <= 32)
-        && (!user.keys().hasAll(['passkey']) || (user.passkey is string && user.passkey.size() <= 2048))
-        && (!user.keys().hasAll(['passkeyEnabled']) || user.passkeyEnabled is bool);
+      return user.keys().hasAll(['userId', 'xp', 'level', 'growthStage', 'dialogueStyle'])
+        && user.keys().hasOnly([
+          'userId', 'username', 'xp', 'level', 'growthStage', 'velocity',
+          'dialogueStyle', 'unlockedCapabilities', 'passkey', 'passkeyEnabled',
+          'likenessConfig', 'schemaVersion', 'createdAt', 'updatedAt'
+        ])
+        && user.userId == request.auth.uid
+        && user.xp is int && user.xp >= 0
+        && user.level is int && user.level >= 1
+        && user.growthStage is string && user.growthStage.size() <= 64
+        && user.dialogueStyle is string && user.dialogueStyle.size() <= 32
+        && (!user.keys().hasAny(['username']) || (user.username is string && user.username.size() <= 64))
+        && (!user.keys().hasAny(['velocity']) || user.velocity is number)
+        && (!user.keys().hasAny(['unlockedCapabilities']) || (user.unlockedCapabilities is list && user.unlockedCapabilities.size() <= 50 && (user.unlockedCapabilities.size() == 0 || user.unlockedCapabilities[0] is string)))
+        && (!user.keys().hasAny(['passkey']) || (user.passkey is string && user.passkey.size() <= 2048))
+        && (!user.keys().hasAny(['passkeyEnabled']) || user.passkeyEnabled is bool)
+        && (!user.keys().hasAny(['schemaVersion']) || user.schemaVersion == 2);
+    }
+
+    function isValidConversation(convo) {
+      return convo.keys().hasAll(['id', 'userId', 'title', 'messages', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && convo.keys().hasOnly(['id', 'userId', 'title', 'messages', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && convo.userId == request.auth.uid
+        && isValidId(convo.id)
+        && convo.title is string && convo.title.size() >= 1 && convo.title.size() <= 160
+        && convo.messages is list && convo.messages.size() <= 200 && (convo.messages.size() == 0 || convo.messages[0] is map)
+        && convo.schemaVersion == 2
+        && convo.createdAt is int && convo.createdAt >= 0
+        && convo.updatedAt is int && convo.updatedAt >= 0;
+    }
+
+    function isValidVaultItem(item) {
+      return item.keys().hasAll(['id', 'userId', 'type', 'title', 'date', 'encryptedPayload', 'iv', 'salt', 'size', 'schemaVersion'])
+        && item.keys().hasOnly(['id', 'userId', 'type', 'title', 'date', 'encryptedPayload', 'iv', 'salt', 'size', 'mediaType', 'schemaVersion'])
+        && item.userId == request.auth.uid
+        && isValidId(item.id)
+        && (item.type == 'note' || item.type == 'media')
+        && item.title is string && item.title.size() >= 1 && item.title.size() <= 160
+        && item.date is string && item.date.size() <= 64
+        && item.encryptedPayload is string && item.encryptedPayload.size() >= 1 && item.encryptedPayload.size() <= 1000000
+        && item.iv is string && item.iv.size() >= 1 && item.iv.size() <= 64
+        && item.salt is string && item.salt.size() >= 1 && item.salt.size() <= 64
+        && item.size is string && item.size.size() <= 32
+        && (!item.keys().hasAny(['mediaType']) || (item.mediaType == 'image' || item.mediaType == 'video'))
+        && item.schemaVersion == 2;
+    }
+
+    function isValidVaultEntry(entry) {
+      return entry.keys().hasAll(['id', 'userId', 'name', 'encryptedPayload', 'iv', 'salt', 'schemaVersion'])
+        && entry.keys().hasOnly(['id', 'userId', 'name', 'size', 'date', 'encryptedPayload', 'iv', 'salt', 'schemaVersion'])
+        && entry.userId == request.auth.uid
+        && isValidId(entry.id)
+        && entry.name is string && entry.name.size() <= 160
+        && entry.encryptedPayload is string && entry.encryptedPayload.size() <= 1000000
+        && entry.iv is string && entry.iv.size() <= 64
+        && entry.salt is string && entry.salt.size() <= 64
+        && (!entry.keys().hasAny(['size']) || (entry.size is string && entry.size.size() <= 32))
+        && (!entry.keys().hasAny(['date']) || (entry.date is string && entry.date.size() <= 64))
+        && entry.schemaVersion == 2;
+    }
+
+    function isValidChatMessage(msg) {
+      return msg.keys().hasAll(['messageId', 'userId', 'role', 'content', 'timestamp'])
+        && msg.keys().hasOnly(['messageId', 'userId', 'role', 'content', 'timestamp', 'imageUrl', 'levelAchieved'])
+        && msg.userId == request.auth.uid
+        && isValidId(msg.messageId)
+        && (msg.role == 'user' || msg.role == 'assistant')
+        && msg.content is string && msg.content.size() <= 32000
+        && msg.timestamp is string && msg.timestamp.size() <= 64
+        && (!msg.keys().hasAny(['imageUrl']) || (msg.imageUrl is string && msg.imageUrl.size() <= 1000000))
+        && (!msg.keys().hasAny(['levelAchieved']) || msg.levelAchieved is int);
     }
 
     function isValidSecurityLog(log) {
-      return log.userId == request.auth.uid
-        && log.logId is string && log.logId.size() <= 128
+      return log.keys().hasAll(['logId', 'userId', 'type', 'severity', 'details', 'timestamp'])
+        && log.keys().hasOnly(['logId', 'userId', 'type', 'severity', 'details', 'timestamp'])
+        && log.userId == request.auth.uid
+        && isValidId(log.logId)
         && log.type is string && log.type.size() <= 64
         && log.severity is string && log.severity.size() <= 32
-        && log.details is string && log.details.size() <= 1000;
+        && log.details is string && log.details.size() <= 1000
+        && log.timestamp is string && log.timestamp.size() <= 64;
+    }
+
+    function isValidSettingsDoc(docData) {
+      return docData.keys().hasAll(['userId', 'memories', 'schemaVersion'])
+        && docData.keys().hasOnly(['userId', 'memories', 'schemaVersion'])
+        && docData.userId == request.auth.uid
+        && docData.memories is list && docData.memories.size() <= 50 && (docData.memories.size() == 0 || docData.memories[0] is map)
+        && docData.schemaVersion == 2;
     }
 
     function isValidMemoryInsight(insight) {
-      return insight.insight is string && insight.insight.size() <= 2000;
+      return insight.keys().hasAll(['userId', 'insight', 'schemaVersion'])
+        && insight.keys().hasOnly(['userId', 'id', 'insight', 'schemaVersion', 'timestamp'])
+        && insight.userId == request.auth.uid
+        && insight.insight is string && insight.insight.size() <= 2000
+        && (!insight.keys().hasAny(['id']) || isValidId(insight.id))
+        && (!insight.keys().hasAny(['timestamp']) || (insight.timestamp is string && insight.timestamp.size() <= 64))
+        && insight.schemaVersion == 2;
     }
 
     match /users/{userId} {
-      allow get: if isSignedIn() && userId == request.auth.uid && isValidId(userId);
-      allow create: if isSignedIn() && userId == request.auth.uid && isValidId(userId) && isValidUserProfile(incoming());
-      allow update: if isSignedIn() && userId == request.auth.uid && isValidId(userId) && (
-        incoming().diff(existing()).affectedKeys().hasOnly(['xp', 'level', 'growthStage', 'velocity', 'dialogueStyle', 'unlockedCapabilities', 'updatedAt', 'likenessConfig', 'passkey', 'passkeyEnabled'])
-      );
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'xp', 'level', 'growthStage', 'velocity', 'dialogueStyle',
+          'unlockedCapabilities', 'updatedAt', 'likenessConfig', 'passkey', 'passkeyEnabled', 'schemaVersion'
+        ]);
       allow delete: if false;
 
+      match /conversations/{convoId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(convoId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(convoId) && isValidConversation(incoming());
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(convoId) && isValidConversation(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messages', 'updatedAt', 'schemaVersion']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(convoId);
+      }
+
       match /messages/{messageId} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(messageId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(messageId) && isValidChatMessage(incoming());
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(messageId) && isValidChatMessage(incoming())
+          && incoming().userId == existing().userId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'imageUrl']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(messageId);
       }
 
       match /securityLogs/{logId} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(logId) && isValidSecurityLog(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+      }
+
+      match /vault_items/{itemId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(itemId) && isValidVaultItem(incoming());
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(itemId) && isValidVaultItem(incoming())
+          && incoming().userId == existing().userId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'date', 'encryptedPayload', 'iv', 'salt', 'size', 'schemaVersion']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
       }
 
       match /vault_entries/{entryId} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(entryId) && isValidVaultEntry(incoming());
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(entryId) && isValidVaultEntry(incoming())
+          && incoming().userId == existing().userId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'size', 'date', 'encryptedPayload', 'iv', 'salt', 'schemaVersion']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
       }
 
       match /settings/{settingsId} {
-        allow read, write: if isSignedIn() && request.auth.uid == userId;
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(settingsId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(settingsId) && isValidSettingsDoc(incoming());
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(settingsId) && isValidSettingsDoc(incoming())
+          && incoming().userId == existing().userId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['memories', 'schemaVersion']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(settingsId);
       }
     }
 
     match /memories/{userId} {
       match /insights/{insightId} {
-        allow read: if isSignedIn() && userId == request.auth.uid && isValidId(userId);
-        allow create, update: if isSignedIn() && userId == request.auth.uid && isValidId(userId) && isValidId(insightId) && isValidMemoryInsight(incoming());
-        allow delete: if isSignedIn() && userId == request.auth.uid && isValidId(userId) && isValidId(insightId);
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(insightId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(insightId) && isValidMemoryInsight(incoming());
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(insightId) && isValidMemoryInsight(incoming())
+          && incoming().userId == existing().userId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['insight', 'timestamp', 'schemaVersion']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(insightId);
       }
     }
   }

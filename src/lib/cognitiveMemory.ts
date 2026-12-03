@@ -1,4 +1,4 @@
-import { auth, db, handleFirestoreError, OperationType, doc, getDoc, setDoc } from '../firebase';
+import { auth, db, FIREBASE_SCHEMA_VERSION, handleFirestoreError, OperationType, doc, getDoc, setDoc } from '../firebase';
 import {
   hmacSha256,
   sha256,
@@ -103,14 +103,26 @@ export async function saveCognitiveMemory(memory: CognitiveMemory | string): Pro
         };
 
     if (!snap.exists()) {
-      await setDoc(docRef, { memories: [obj] });
+      await setDoc(docRef, {
+        userId: auth.currentUser.uid,
+        memories: [obj],
+        schemaVersion: FIREBASE_SCHEMA_VERSION
+      });
     } else {
       const current = Array.isArray(snap.data().memories) ? snap.data().memories : [];
       const deduplicated = current.filter((item: any) => {
         const existingText = typeof item === 'string' ? item : item.text;
         return existingText !== obj.text;
       });
-      await setDoc(docRef, { memories: [...deduplicated, obj].slice(-40) }, { merge: true });
+      await setDoc(
+        docRef,
+        {
+          userId: auth.currentUser.uid,
+          memories: [...deduplicated, obj].slice(-40),
+          schemaVersion: FIREBASE_SCHEMA_VERSION
+        },
+        { merge: true }
+      );
     }
   } catch (e) {
     handleFirestoreError(e, OperationType.WRITE, path);
@@ -130,7 +142,15 @@ export async function deleteCognitiveMemory(memory: CognitiveMemory | string): P
         const mText = typeof m === 'string' ? m : m.text;
         return mText !== textToMatch;
       });
-      await setDoc(docRef, { memories: filtered }, { merge: true });
+      await setDoc(
+        docRef,
+        {
+          userId: auth.currentUser.uid,
+          memories: filtered,
+          schemaVersion: FIREBASE_SCHEMA_VERSION
+        },
+        { merge: true }
+      );
     }
   } catch (e) {
     handleFirestoreError(e, OperationType.WRITE, path);

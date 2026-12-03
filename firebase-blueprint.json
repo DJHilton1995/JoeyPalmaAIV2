@@ -5,32 +5,48 @@
       "description": "Unified profile representing the cognitive growth, XP, traits, and behavioral metrics.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "username": { "type": "string" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 64 },
         "xp": { "type": "integer" },
         "level": { "type": "integer" },
-        "growthStage": { "type": "string" },
+        "growthStage": { "type": "string", "maxLength": 64 },
         "velocity": { "type": "number" },
-        "dialogueStyle": { "type": "string" },
+        "dialogueStyle": { "type": "string", "maxLength": 32 },
         "unlockedCapabilities": { "type": "array" },
-        "passkey": { "type": "string" },
+        "passkey": { "type": "string", "maxLength": 2048 },
         "passkeyEnabled": { "type": "boolean" },
+        "schemaVersion": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "xp", "level"]
     },
-    "ChatMessage": {
-      "title": "ChatMessage",
-      "description": "Engaged chat dialogues between the authenticated human ('Boss') and Joey AI.",
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Persisted chat conversation thread belonging to an authenticated user.",
       "type": "object",
       "properties": {
-        "messageId": { "type": "string" },
-        "userId": { "type": "string" },
-        "role": { "type": "string" },
-        "content": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "messages": { "type": "array" },
+        "schemaVersion": { "type": "integer" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["id", "userId", "title", "messages", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Engaged chat dialogues between the authenticated human and Joey AI.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "maxLength": 32 },
+        "content": { "type": "string", "maxLength": 32000 },
         "timestamp": { "type": "string", "format": "date-time" },
-        "imageUrl": { "type": "string" },
+        "imageUrl": { "type": "string", "maxLength": 1000000 },
         "levelAchieved": { "type": "integer" }
       },
       "required": ["messageId", "userId", "role", "content", "timestamp"]
@@ -40,47 +56,84 @@
       "description": "Chronological system intrusions, anti-debugger warnings, honeytoken triggers, and sentinel sweeps.",
       "type": "object",
       "properties": {
-        "logId": { "type": "string" },
-        "userId": { "type": "string" },
-        "type": { "type": "string" },
-        "severity": { "type": "string" },
-        "details": { "type": "string" },
+        "logId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "maxLength": 64 },
+        "severity": { "type": "string", "maxLength": 32 },
+        "details": { "type": "string", "maxLength": 1000 },
         "timestamp": { "type": "string", "format": "date-time" }
       },
       "required": ["logId", "userId", "type", "severity", "timestamp"]
     },
-    "VaultEntry": {
-      "title": "VaultEntry",
-      "description": "Cryptographically secure client-side encrypted vault payload.",
+    "VaultItem": {
+      "title": "VaultItem",
+      "description": "AES-256-GCM encrypted vault sentinel, note, or media item.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "size": { "type": "string" },
-        "date": { "type": "string" },
-        "encryptedPayload": { "type": "string" },
-        "iv": { "type": "string" },
-        "salt": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "maxLength": 160 },
+        "date": { "type": "string", "maxLength": 64 },
+        "encryptedPayload": { "type": "string", "maxLength": 1000000 },
+        "iv": { "type": "string", "maxLength": 64 },
+        "salt": { "type": "string", "maxLength": 64 },
+        "size": { "type": "string", "maxLength": 32 },
+        "mediaType": { "type": "string", "maxLength": 16 },
+        "schemaVersion": { "type": "integer" }
       },
-      "required": ["id", "name", "encryptedPayload", "iv", "salt"]
+      "required": ["id", "userId", "title", "encryptedPayload", "iv", "salt", "date", "schemaVersion"]
+    },
+    "VaultEntry": {
+      "title": "VaultEntry",
+      "description": "Legacy client-side encrypted vault payload.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "size": { "type": "string", "maxLength": 32 },
+        "date": { "type": "string", "maxLength": 64 },
+        "encryptedPayload": { "type": "string", "maxLength": 1000000 },
+        "iv": { "type": "string", "maxLength": 64 },
+        "salt": { "type": "string", "maxLength": 64 },
+        "schemaVersion": { "type": "integer" }
+      },
+      "required": ["id", "userId", "name", "encryptedPayload", "iv", "salt", "schemaVersion"]
+    },
+    "CognitiveMemoryDoc": {
+      "title": "CognitiveMemoryDoc",
+      "description": "User cognitive memory items persisted under user settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "memories": { "type": "array" },
+        "schemaVersion": { "type": "integer" }
+      },
+      "required": ["userId", "memories", "schemaVersion"]
     },
     "MemoryInsight": {
       "title": "MemoryInsight",
       "description": "Episodic memory insights generated during interactions.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "insight": { "type": "string" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 128 },
+        "insight": { "type": "string", "maxLength": 2000 },
+        "schemaVersion": { "type": "integer" },
         "timestamp": { "type": "string", "format": "date-time" }
       },
-      "required": ["insight"]
+      "required": ["userId", "insight", "schemaVersion"]
     }
   },
   "firestore": {
     "users/{userId}": {
       "schema": "UserProfile",
       "description": "Primary account and cognitive metrics profile map."
+    },
+    "users/{userId}/conversations/{convoId}": {
+      "schema": "Conversation",
+      "description": "User conversation history documents."
     },
     "users/{userId}/messages/{messageId}": {
       "schema": "ChatMessage",
@@ -90,9 +143,17 @@
       "schema": "SecurityLog",
       "description": "Fortress status and safety indicators."
     },
+    "users/{userId}/vault_items/{itemId}": {
+      "schema": "VaultItem",
+      "description": "AES-256-GCM encrypted notes, images, videos, and sentinel."
+    },
     "users/{userId}/vault_entries/{entryId}": {
       "schema": "VaultEntry",
       "description": "Client-side encrypted zero-knowledge items."
+    },
+    "users/{userId}/settings/{settingsId}": {
+      "schema": "CognitiveMemoryDoc",
+      "description": "User cognitive memory and settings documents."
     },
     "memories/{userId}/insights/{insightId}": {
       "schema": "MemoryInsight",
