@@ -51,10 +51,13 @@ service cloud.firestore {
 
     function isValidConversation(convo) {
       return convo.keys().hasAll(['id', 'userId', 'title', 'messages', 'schemaVersion', 'createdAt', 'updatedAt'])
-        && convo.keys().hasOnly(['id', 'userId', 'title', 'messages', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && convo.keys().hasOnly(['id', 'userId', 'title', 'topic', 'summary', 'isCustomTitle', 'messages', 'schemaVersion', 'createdAt', 'updatedAt'])
         && convo.userId == request.auth.uid
         && isValidId(convo.id)
         && convo.title is string && convo.title.size() >= 1 && convo.title.size() <= 160
+        && (!convo.keys().hasAny(['topic']) || (convo.topic is string && convo.topic.size() <= 64))
+        && (!convo.keys().hasAny(['summary']) || (convo.summary is string && convo.summary.size() <= 600))
+        && (!convo.keys().hasAny(['isCustomTitle']) || convo.isCustomTitle is bool)
         && convo.messages is list && convo.messages.size() <= 200 && (convo.messages.size() == 0 || convo.messages[0] is map)
         && convo.schemaVersion == 2
         && convo.createdAt is int && convo.createdAt >= 0
@@ -150,7 +153,7 @@ service cloud.firestore {
         allow update: if isOwner(userId) && isValidId(userId) && isValidId(convoId) && isValidConversation(incoming())
           && incoming().userId == existing().userId
           && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messages', 'updatedAt', 'schemaVersion']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'topic', 'summary', 'isCustomTitle', 'messages', 'updatedAt', 'schemaVersion']);
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(convoId);
       }
 

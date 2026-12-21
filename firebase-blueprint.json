@@ -23,12 +23,15 @@
     },
     "Conversation": {
       "title": "Conversation",
-      "description": "Persisted chat conversation thread belonging to an authenticated user.",
+      "description": "Persisted chat conversation thread organized by topic belonging to an authenticated user.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "userId": { "type": "string", "maxLength": 128 },
         "title": { "type": "string", "maxLength": 160 },
+        "topic": { "type": "string", "maxLength": 64 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "isCustomTitle": { "type": "boolean" },
         "messages": { "type": "array" },
         "schemaVersion": { "type": "integer" },
         "createdAt": { "type": "integer" },

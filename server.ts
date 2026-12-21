@@ -4,7 +4,6 @@ import { WebSocketServer, WebSocket } from 'ws';
 import rateLimit from 'express-rate-limit';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, ThinkingLevel, Modality } from '@google/genai';
-import OpenAI from 'openai';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -59,22 +58,6 @@ function getGenAI(): GoogleGenAI | null {
     cachedAi = new GoogleGenAI({ apiKey: currentKey });
   }
   return cachedAi;
-}
-
-let cachedOpenAiKey = process.env.OPENAI_API_KEY || '';
-let cachedOpenAi: OpenAI | null = cachedOpenAiKey ? new OpenAI({ apiKey: cachedOpenAiKey }) : null;
-
-function getOpenAI(): OpenAI | null {
-  if (!process.env.OPENAI_API_KEY) {
-    dotenv.config({ override: false });
-  }
-  const currentKey = process.env.OPENAI_API_KEY || '';
-  if (!currentKey) return null;
-  if (currentKey !== cachedOpenAiKey || !cachedOpenAi) {
-    cachedOpenAiKey = currentKey;
-    cachedOpenAi = new OpenAI({ apiKey: currentKey });
-  }
-  return cachedOpenAi;
 }
 
 // Real Security Telemetry & Rate Limiting (100% authentic events per AGENTS.md)
@@ -926,7 +909,6 @@ ${sealedPromptContext || 'No external database records needed for this conversat
       }`;
 
       const activeAi = getGenAI();
-      const activeOpenAi = getOpenAI();
 
       const formattedContents: any[] = [];
       if (Array.isArray(messages) && messages.length > 0) {
@@ -961,7 +943,7 @@ ${sealedPromptContext || 'No external database records needed for this conversat
         if (!activeAi) throw new Error('Gemini API Key not configured');
 
         const candidateModels =
-          preferredModel && preferredModel !== 'auto' && preferredModel !== 'openai'
+          preferredModel && preferredModel !== 'auto'
             ? [preferredModel, 'gemini-2.5-flash', 'gemini-3.8-flash']
             : ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'];
 
@@ -1026,73 +1008,12 @@ ${sealedPromptContext || 'No external database records needed for this conversat
         throw lastErr || new Error('All Gemini models failed');
       };
 
-      const callOpenAIChat = async (): Promise<string> => {
-        const client = getOpenAI();
-        if (!client) throw new Error('OpenAI API Key not configured');
-        const openaiMessages: any[] = [{ role: 'system', content: systemPrompt }];
-        if (Array.isArray(messages) && messages.length > 0) {
-          messages.slice(-14).forEach((msg: any) => {
-            if (msg && typeof msg.content === 'string' && msg.content.trim()) {
-              openaiMessages.push({
-                role: msg.role === 'user' ? 'user' : 'assistant',
-                content: msg.content
-              });
-            }
-          });
-        }
-        if (imageBase64 && imageMimeType) {
-          openaiMessages.push({
-            role: 'user',
-            content: [
-              { type: 'text', text: wireguardFramedUserMessage },
-              { type: 'image_url', image_url: { url: `data:${imageMimeType};base64,${imageBase64}` } }
-            ]
-          });
-        } else {
-          openaiMessages.push({ role: 'user', content: wireguardFramedUserMessage });
-        }
-
-        try {
-          const resp = await client.chat.completions.create({
-            model: 'gpt-4o',
-            messages: openaiMessages,
-            temperature: 0.65
-          });
-          return resp.choices[0]?.message?.content || '';
-        } catch {
-          const fallbackResp = await client.chat.completions.create({
-            model: 'gpt-4o-mini',
-            messages: openaiMessages,
-            temperature: 0.65
-          });
-          return fallbackResp.choices[0]?.message?.content || '';
-        }
-      };
-
       try {
         const effectiveModel = selectedModel || 'auto';
-        if (effectiveModel === 'openai' && activeOpenAi) {
-          try {
-            replyText = await callOpenAIChat();
-          } catch {
-            const gemRes = await callGeminiChat();
-            replyText = gemRes.text;
-            groundingChunks = gemRes.chunks;
-          }
-        } else if (activeAi) {
-          try {
-            const gemRes = await callGeminiChat(effectiveModel);
-            replyText = gemRes.text;
-            groundingChunks = gemRes.chunks;
-          } catch (gemErr) {
-            if (activeOpenAi) {
-              replyText = await callOpenAIChat();
-            } else {
-              throw gemErr;
-            }
-          }
-        } else if (activeOpenAi) {
-          replyText = await callOpenAIChat();
+        if (activeAi) {
+          const gemRes = await callGeminiChat(effectiveModel);
+          replyText = gemRes.text;
+          groundingChunks = gemRes.chunks;
         } else {
           const grounded = synthesizeGroundedFallbackResponse(
             authenticUserMessage,
@@ -1583,7 +1504,6 @@ User Request: ${rawPrompt}`
       }
 
       const activeAi = getGenAI();
-      const activeOpenAi = getOpenAI();
 
       const systemInstruction = `You are Joey Palma, an elite software & security architect. Return ONLY a valid JSON object matching:
 {
@@ -1621,25 +1541,8 @@ User Request: ${rawPrompt}`
             });
           }
         } catch {
-          // try OpenAI
+          // Fall back to offline template buffer
         }
-      }
-
-      if (activeOpenAi) {
-        const resp = await activeOpenAi.chat.completions.create({
-          model: 'gpt-4o-mini',
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: systemInstruction },
-            { role: 'user', content: fullPrompt }
-          ]
-        });
-        const parsed = JSON.parse(resp.choices[0]?.message?.content || '{}');
-        return res.json({
-          success: true,
-          code: parsed.code,
-          explanation: parsed.explanation
-        });
       }
 
       return res.json({

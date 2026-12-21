@@ -47,7 +47,8 @@ import {
   saveConversation,
   renameConversation,
   deleteConversation,
-  generateConversationTitle
+  generateConversationTitle,
+  inferConversationTopic
 } from './lib/conversationStore';
 import CameraScanner from './components/CameraScanner';
 import CodeCanvas from './components/CodeCanvas';
@@ -205,6 +206,7 @@ What are we getting into today?`,
       const initialConvo: Conversation = {
         id: `convo_${Date.now()}`,
         title: 'Welcome to Joey Palma AI',
+        topic: 'General Chat',
         messages: [
           {
             id: 'welcome_joey_palma',
@@ -232,6 +234,7 @@ What are we getting into today?`,
     const newConvo: Conversation = {
       id: `convo_${Date.now()}`,
       title: 'New Conversation',
+      topic: 'General Chat',
       messages: [
         {
           id: `welcome_${Date.now()}`,
@@ -457,6 +460,7 @@ What are we getting into today?`,
         const updated: Conversation = {
           ...existing,
           title: assignedTitle,
+          topic: existing.topic && existing.topic !== 'General Chat' ? existing.topic : inferConversationTopic(updatedMessagesWithUser),
           messages: updatedMessagesWithUser,
           updatedAt: Date.now()
         };
@@ -466,6 +470,7 @@ What are we getting into today?`,
         const newConvo: Conversation = {
           id: targetId,
           title: generateConversationTitle(exactUserPrompt),
+          topic: inferConversationTopic(exactUserPrompt),
           messages: updatedMessagesWithUser,
           createdAt: Date.now(),
           updatedAt: Date.now()
@@ -938,8 +943,7 @@ What are we getting into today?`,
               onChange={(e) => setSelectedModel(e.target.value)}
               className="bg-[#110c24] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-[#00f0ff]"
             >
-              <option value="auto">Engine: Multi-Core Auto (Gemini + GPT-4o)</option>
-              <option value="openai">Engine: OpenAI GPT-4o</option>
+              <option value="auto">Engine: Auto (Gemini)</option>
               <option value="gemini-3.8-flash">Engine: Gemini 3.8 Flash</option>
               <option value="gemini-3.1-flash-lite">Engine: Gemini 3.1 Flash Lite</option>
             </select>
